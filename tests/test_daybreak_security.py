@@ -6,17 +6,27 @@ import stat
 from unittest.mock import Mock
 
 import pytest
-from mcp.types import CallToolRequestParams
+from mcp.server.context import ServerRequestContext
+from mcp.server.session import ServerSession
+from mcp.types import CallToolRequestParams, CallToolResult
 
-from smokeball_mcp import client, credentials, server
+from smokeball_mcp import credentials, server
 
 
-def invoke(name, arguments):
-    return asyncio.run(
+def invoke(name, arguments) -> CallToolResult:
+    context = ServerRequestContext(
+        session=Mock(spec=ServerSession),
+        lifespan_context={},
+        protocol_version="2026-07-28",
+        method="tools/call",
+    )
+    result = asyncio.run(
         server.mcp._handle_call_tool(
-            None, CallToolRequestParams(name=name, arguments=arguments)
+            context, CallToolRequestParams(name=name, arguments=arguments)
         )
     )
+    assert isinstance(result, CallToolResult)
+    return result
 
 
 def text(result):
@@ -123,19 +133,6 @@ BAD_URLS = [
     "https://example.com\n/",
     "https://１２７.０.０.１/",
 ]
-
-
-@pytest.fixture
-def api(monkeypatch):
-    monkeypatch.setenv(
-        "SMOKEBALL_ALLOWED_DESTINATION_HOSTS",
-        ".example.com,8.8.8.8,2606:4700:4700::1111",
-    )
-    instance = object.__new__(client.SmokeBallClient)
-    instance.post = Mock(return_value={"ok": True})
-    instance.put = Mock(return_value={"ok": True})
-    monkeypatch.setattr(server, "SmokeBallClient", lambda: instance)
-    return instance
 
 
 @pytest.mark.parametrize("url", BAD_URLS)

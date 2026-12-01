@@ -139,11 +139,7 @@ def _server_version() -> str:
     try:
         return version("smokeball-mcp")
     except PackageNotFoundError:
-        try:
-            from smokeball_mcp import __version__ as pkg_version
-        except ImportError:
-            return "0.0.0+local"
-        return pkg_version
+        return "0.0.0+local"
 
 
 mcp = SafeMCPServer(

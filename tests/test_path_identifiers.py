@@ -201,7 +201,8 @@ def client_and_arguments(method):
     request = Mock(return_value={"id": "normal-id", "success": True})
     send = Mock(return_value=response)
     client._request = request
-    client._send = send
+    client.session = Mock(spec=requests.Session)
+    client.session.request = send
     kwargs = {}
     for key, param in inspect.signature(getattr(client, method)).parameters.items():
         if param.default is not inspect.Parameter.empty or param.kind in (
