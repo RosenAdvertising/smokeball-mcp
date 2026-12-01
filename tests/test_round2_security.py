@@ -2,7 +2,6 @@
 
 import pytest
 from test_daybreak_security import BAD_URLS, invoke, text
-from test_daybreak_security import api as api
 
 SETTING = "SMOKEBALL_ALLOWED_DESTINATION_HOSTS"
 
