@@ -2138,9 +2138,9 @@ def security_notes_resource() -> str:
     return """\
 # Smokeball MCP — Security Notes
 
-## Webhook SSRF Protection (SEC-E)
+## Webhook SSRF Protection
 
-The `create_webhook_subscription` tool validates the `target_url` parameter before
+The `create_webhook_subscription` tool validates the `url` parameter before
 registering any webhook subscription. The validation enforces:
 
 - **HTTPS-only**: plain HTTP target URLs are rejected.
@@ -2150,7 +2150,7 @@ registering any webhook subscription. The validation enforces:
 
 Any call to `create_webhook_subscription` with an invalid target URL will return an
 `{"error": "..."}` response and no webhook will be created. The same validation
-applies to `update_webhook_subscription` when a new `target_url` is supplied.
+applies to `update_webhook_subscription` when a new `url` is supplied.
 
 **Agent guidance**: when registering webhooks, only use publicly routable
 HTTPS URLs as the target. Attempts to route to internal infrastructure will
@@ -2166,10 +2166,11 @@ def daily_briefing() -> str:
     """Morning briefing: open matters needing attention, overdue tasks, and unbilled fees."""
     return """You are a legal assistant. Run a morning briefing using the Smokeball tools:
 
-1. List all active matters (list_matters) — note any recently opened or recently modified
-2. List all open tasks (list_tasks) — flag any overdue (due before today) with ⚠️
-3. List unpaid invoices (list_invoices) — highlight any overdue amounts
-4. List unbilled fees (list_fees) — identify work that has not yet been invoiced
+Page through each list and flag any gaps in coverage.
+1. Use `list_matters()` to identify recently opened or modified active matters.
+2. Use `list_tasks()` to flag overdue open tasks (due before today) with ⚠️.
+3. Use `list_invoices()` to highlight overdue amounts on unpaid invoices.
+4. Use `list_fees()` to identify unbilled work.
 5. Summarize: what needs attention today, ranked by urgency
 
 Be specific — include matter names, task names, due dates, and amounts. Keep it concise."""
@@ -2180,11 +2181,14 @@ def intake_triage(matter_id: str) -> str:
     """Triage a new or recently opened matter: check contacts, billing setup, and key documents."""
     return f"""Triage matter {matter_id} to ensure it is properly set up:
 
-1. Get the matter detail (get_matter with matter_id={matter_id})
-2. List contacts on the matter (list_matter_contacts or list_contacts) — check that a client contact is assigned
-3. List tasks on the matter (list_tasks with matter_id={matter_id}) — note any missing intake tasks
-4. List fees on the matter (list_fees with matter_id={matter_id}) — confirm billing type and any existing time entries
-5. List documents on the matter (list_matter_documents or list_documents with matter_id={matter_id}) — note required documents not yet uploaded
+1. Review the matter details with `get_matter(matter_id={matter_id!r})`.
+2. Check `get_roles_on_matter(matter_id={matter_id!r})` for a client role linked to a contact.
+   A firm directory entry alone cannot establish assignment. Flag unclear links for review.
+3. Check `list_tasks(matter_id={matter_id!r})` for missing intake tasks.
+4. Review `list_fees(matter_id={matter_id!r})` for time entries and check billing setup against the matter details.
+5. Page through `list_files_on_matter(matter_id={matter_id!r}, limit=50, offset=0)`.
+   Advance the offset by the number returned until no files remain. If the review is incomplete,
+   flag unverified documents for follow-up before marking them missing.
 
 Output a checklist: ✅ complete, ⚠️ needs attention, ❌ missing. One line per item."""
 
@@ -2198,10 +2202,11 @@ def billing_summary(matter_id: str) -> str:
     """
     return f"""Generate a billing summary for matter {matter_id}:
 
-1. List all fees (list_fees with matter_id={matter_id}) — sum total billable time and amounts
-2. List all expenses (list_expenses with matter_id={matter_id}) — sum total disbursements
-3. List all invoices (list_invoices with matter_id={matter_id}) — identify paid vs unpaid
-4. List bank accounts (list_bank_accounts) — note the trust account if funds are held in trust
+Page through each list before totaling, and flag any incomplete totals.
+1. Use `list_fees(matter_id={matter_id!r})` to sum billable time and amounts.
+2. Use `list_expenses(matter_id={matter_id!r})` to sum disbursements.
+3. Use `list_invoices(matter_id={matter_id!r})` to identify paid and unpaid invoices.
+4. Use `list_bank_accounts()` to identify the trust account if funds are held in trust.
 
 Output: total unbilled fees, total unbilled expenses, total outstanding invoices,
 and a one-line status (e.g. "Ready to invoice", "Invoice overdue", "Trust funds on hold").
