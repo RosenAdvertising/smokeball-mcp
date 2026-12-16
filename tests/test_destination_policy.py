@@ -1,7 +1,7 @@
-"""Round 2 policy regressions through registered MCP calls, with mocked transport."""
+"""Destination and region policy with mocked transport."""
 
 import pytest
-from test_daybreak_security import BAD_URLS, invoke, text
+from test_security_inputs import BAD_URLS, invoke, text
 
 SETTING = "SMOKEBALL_ALLOWED_DESTINATION_HOSTS"
 
@@ -58,6 +58,7 @@ def test_missing_allowlist_actionable_zero_requests(
     arguments[key] = url
     result = invoke(name, arguments)
     assert result.is_error, text(result)
+    assert text(result).startswith("VALIDATION_ERROR: Invalid url.")
     assert SETTING in text(result)
     api.post.assert_not_called()
     api.put.assert_not_called()
@@ -96,6 +97,26 @@ def test_approved_destination_preserved(
     assert not result.is_error, text(result)
     assert api.post.called or api.put.called
     assert url in str(api.post.call_args_list + api.put.call_args_list)
+
+
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ({}, {}),
+        ({"secret": None}, {}),
+        ({"secret": ""}, {}),
+        ({"secret": "example"}, {"secret": "example"}),
+    ],
+)
+def test_webhook_forwards_only_a_supplied_signing_secret(api, options, expected):
+    url = "https://hooks.example.com/event"
+    result = invoke(
+        "create_webhook_subscription", {"event_type": "probe", "url": url, **options}
+    )
+    assert not result.is_error, text(result)
+    api.post.assert_called_once_with(
+        "/webhooks/subscriptions", {"eventType": "probe", "url": url, **expected}
+    )
 
 
 @pytest.mark.parametrize(

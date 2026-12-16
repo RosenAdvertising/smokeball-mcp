@@ -15,8 +15,8 @@ import pytest
 import requests
 from mcp import Client, StdioServerParameters
 
+from smokeball_mcp import __version__, server
 from smokeball_mcp import client as vendor
-from smokeball_mcp import server
 
 PROTOCOL = "2026-07-28"
 META_PREFIX = "io.modelcontextprotocol/"
@@ -353,7 +353,7 @@ async def test_discovery_exposes_package_identity():
     info = result["_meta"][META_PREFIX + "serverInfo"]
     assert info["name"] == "smokeball-mcp"
     assert info["title"] == "Smokeball MCP"
-    assert info["version"] == server.version("smokeball-mcp")
+    assert info["version"] == __version__
 
 
 @pytest.mark.parametrize("value,expected", [(None, 8080), (" 9080 ", 9080)])

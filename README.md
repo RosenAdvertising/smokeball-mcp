@@ -1,300 +1,84 @@
-<p align="center"><a href="https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-banner&utm_campaign=smokeball-mcp"><img src="https://image.rosenadvertising.com/datalink/readme-banner-v2.png" alt="DataLink by Rosen Advertising: don't want to install and run this yourself? Get it hosted." width="100%"></a></p>
+<p align="center"><a href="https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-banner&utm_campaign=smokeball-mcp"><img src="https://image.rosenadvertising.com/datalink/readme-banner-v2.png" alt="DataLink by Rosen Advertising. Ask about hosting." width="100%"></a></p>
 
 # Smokeball MCP server
 
-[![CI](https://github.com/RosenAdvertising/smokeball-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RosenAdvertising/smokeball-mcp/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28-7C3AED.svg)](https://modelcontextprotocol.io)
-[![PyPI version](https://img.shields.io/pypi/v/smokeball-mcp.svg)](https://pypi.org/project/smokeball-mcp/)
+## What it does
 
-Connect Claude and other MCP clients to Smokeball to manage matters, contacts, tasks, billing and documents.
+**Which files are on matter `demo-42`?** A Model Context Protocol (MCP) client can ask Smokeball for the first page.
 
-Smokeball MCP server is a [Model Context Protocol](https://modelcontextprotocol.io) server for [Smokeball](https://smokeball.com), the law practice management platform. It registers 189 tools that read and write Smokeball data. It runs over stdio by default, for desktop clients such as Claude Desktop, and offers an opt-in stateless Streamable HTTP mode that implements MCP specification 2026-07-28. Smokeball credentials stay on the machine that runs the server: they come from the setup command and your operating system's keyring, or from environment variables, never from the client.
+```python
+list_files_on_matter(matter_id="demo-42", limit=2, offset=0)
+```
 
-## Features
+A synthetic result shows one file and no further page.
 
-- **Matters**: create, update, archive, tag and delete matters, and manage billing configuration, roles, relationships and stages.
-- **Contacts and leads**: create, read, update and delete contacts and leads, with contact relations and tags.
-- **Tasks and events**: manage tasks, subtasks, task documents, calendar events and reminders.
-- **Files and folders**: upload, download and preview files, browse the folder hierarchy and read version history.
-- **Billing**: record fees and expenses, read invoices, manage activity codes, and work with bank accounts and trust transactions.
-- **Client portal**: create and update portal tasks and send portal messages.
-- **Document generation**: browse layout designs, add layouts to matters, merge them and read matter items.
-- **Administration**: manage staff, users, authorization groups and policies, plugins, webhooks and notifications.
+```json
+{
+  "value": [{ "id": "file-7", "name": "Intake checklist.pdf" }],
+  "meta": {
+    "returned": 1,
+    "requested_limit": 2,
+    "has_more": false,
+    "next_offset": null
+  }
+}
+```
 
-## Tools
+Law firm staff can use this server to work with records the connected Smokeball account can access.
 
-The server registers 189 tools. They cover firm settings, staff and users, contacts, matters, leads, matter types and stages, roles and relationships, tasks and events, memos, fees, expenses, invoices, activity codes, bank accounts and transactions, files and folders, archiving, referral types, authorization, notifications, plugins, the client portal, document layouts, matter items, integrated search and webhooks. Tools that take a webhook or plugin URL accept only hosts approved in `SMOKEBALL_ALLOWED_DESTINATION_HOSTS` (see [Approved destination URLs](#approved-destination-urls)).
+- Check the client assigned to a matter, its billing terms and its documents.
+- Review overdue tasks and unpaid invoices in the firm's time zone.
+- Record fees and expenses, update matters and send portal messages.
+- Manage staff access, plugins and webhook subscriptions.
 
-<details>
-<summary>All 189 tools</summary>
+## Scope and limits
 
-- `add_contact_tags`
-- `add_contact_to_layout`
-- `add_file_to_matter`
-- `add_files_to_matter_batch`
-- `add_layout_to_matter`
-- `add_matter_tags`
-- `add_relationship_to_role`
-- `add_role_to_matter`
-- `archive_matter`
-- `create_activity_code`
-- `create_authorization_group`
-- `create_authorization_policy`
-- `create_contact`
-- `create_contact_relation`
-- `create_event`
-- `create_event_reminder`
-- `create_expense`
-- `create_fee`
-- `create_file_preview_request`
-- `create_folder`
-- `create_lead`
-- `create_matter`
-- `create_memo`
-- `create_notification`
-- `create_plugin`
-- `create_portal_task`
-- `create_requisition`
-- `create_staff_member`
-- `create_subtask`
-- `create_task`
-- `create_task_document`
-- `create_transaction`
-- `create_user`
-- `create_webhook_subscription`
-- `delete_activity_code`
-- `delete_authorization_group`
-- `delete_contact`
-- `delete_contact_relation`
-- `delete_event`
-- `delete_event_reminder`
-- `delete_expense`
-- `delete_fee`
-- `delete_file`
-- `delete_firm_user_mapping`
-- `delete_folder`
-- `delete_lead`
-- `delete_matter`
-- `delete_memo`
-- `delete_plugin`
-- `delete_staff_member`
-- `delete_subtask`
-- `delete_task`
-- `delete_task_document`
-- `delete_webhook_subscription`
-- `get_activity_code`
-- `get_authorization_group`
-- `get_authorization_policy`
-- `get_bank_account`
-- `get_bank_account_matter_balances`
-- `get_contact`
-- `get_contact_relation`
-- `get_contact_relations`
-- `get_contact_tags`
-- `get_event`
-- `get_event_reminders`
-- `get_expense`
-- `get_fee`
-- `get_file`
-- `get_file_download_url`
-- `get_file_history`
-- `get_file_preview_info`
-- `get_file_preview_info_by_version`
-- `get_file_upload_url`
-- `get_firm`
-- `get_firm_user_mapping`
-- `get_firm_user_mappings`
-- `get_folder_contents`
-- `get_folder_history`
-- `get_folder_path_hierarchy`
-- `get_invoice`
-- `get_invoice_download_url`
-- `get_layout_contacts`
-- `get_layout_design`
-- `get_layout_on_matter`
-- `get_lead`
-- `get_matter`
-- `get_matter_archive`
-- `get_matter_billing_configuration`
-- `get_matter_item`
-- `get_matter_stage`
-- `get_matter_tags`
-- `get_matter_type`
-- `get_memo`
-- `get_notification`
-- `get_plugin`
-- `get_plugin_subscription`
-- `get_plugin_url`
-- `get_protected_bank_account_balance`
-- `get_referral_type`
-- `get_relationship_on_role`
-- `get_relationships_on_matter`
-- `get_role_on_matter`
-- `get_roles_on_matter`
-- `get_root_folder_contents`
-- `get_search_mapping`
-- `get_staff_member`
-- `get_stage_in_set`
-- `get_stage_set`
-- `get_subtask`
-- `get_subtasks`
-- `get_task`
-- `get_task_document`
-- `get_task_documents`
-- `get_transaction`
-- `get_user`
-- `get_webhook_subscription`
-- `list_activity_codes`
-- `list_authorization_groups`
-- `list_bank_accounts`
-- `list_contacts`
-- `list_events`
-- `list_expenses`
-- `list_fees`
-- `list_files_on_matter`
-- `list_invoices`
-- `list_layout_designs`
-- `list_layouts_on_matter`
-- `list_leads`
-- `list_matter_items`
-- `list_matter_stage_mappings`
-- `list_matter_type_categories`
-- `list_matter_types`
-- `list_matters`
-- `list_memos_on_matter`
-- `list_plugin_subscriptions`
-- `list_plugins`
-- `list_referral_types`
-- `list_stage_sets`
-- `list_tasks`
-- `list_transactions`
-- `list_webhook_event_types`
-- `list_webhook_subscriptions`
-- `merge_layout`
-- `patch_expense`
-- `patch_fee`
-- `patch_file`
-- `patch_folder`
-- `patch_lead`
-- `patch_matter`
-- `patch_matter_archive`
-- `protect_funds`
-- `remove_contact_tags`
-- `remove_layout_from_matter`
-- `remove_matter_tags`
-- `remove_relationship_from_role`
-- `remove_role_from_matter`
-- `remove_user`
-- `resend_user_invitation`
-- `search_staff`
-- `send_portal_message`
-- `subscribe_to_plugin`
-- `test_webhook_subscription`
-- `unarchive_matter`
-- `unprotect_funds`
-- `unsubscribe_from_plugin`
-- `update_activity_code`
-- `update_authorization_group`
-- `update_authorization_policy`
-- `update_contact`
-- `update_contact_relation`
-- `update_event`
-- `update_event_reminder`
-- `update_expense`
-- `update_fee`
-- `update_firm`
-- `update_firm_user_mapping`
-- `update_folder`
-- `update_lead`
-- `update_matter`
-- `update_matter_billing_configuration`
-- `update_memo`
-- `update_plugin`
-- `update_portal_task`
-- `update_relationship`
-- `update_role_on_matter`
-- `update_staff_member`
-- `update_subtask`
-- `update_task`
-- `update_webhook_subscription`
+**189 live tools** (89 read · 73 write · 27 delete · 0 unavailable) · **3 prompts** · **7 resource entries** (6 fixed URIs and 1 schema template).
 
-</details>
+Smokeball partner API access and the connected user's permissions determine which actions succeed. You can create, update and delete records, send messages and post trust transactions. You can read invoices and obtain download links. Issue new invoices in Smokeball. Archiving a matter changes its state. Unsubscribing from a plugin removes the subscription.
 
-### Prompts and resources
+Paged reads default to 50 records and accept up to 200. Start with `offset=0`. Advance by the number returned until a short page or a verified end. A full page without a known total has `has_more` set to `null`. Use `next_offset` to check the next page. Lists without paging arguments return one vendor response. Label incomplete results and totals partial. Matter lists have no status or date filters. Tasks, fees and invoices accept a matter ID. Filter dates and status locally.
 
-The server also registers three prompts and three read-only resources.
+The server targets MCP 2026-07-28 with the Python SDK `mcp>=2.3,<3` and supports the older 2025-11-25 handshake. Smokeball may rate-limit requests. The client waits at most 60 seconds in total across up to three rate-limit retries.
 
-| Prompt            | What it does                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `daily_briefing`  | Morning briefing of open matters needing attention, overdue tasks and unbilled fees.                                   |
-| `intake_triage`   | Triage a new or recently opened matter by checking its contacts, billing setup and key documents. Takes a `matter_id`. |
-| `billing_summary` | Summary of a matter's fees, expenses, invoices and outstanding balances. Takes a `matter_id`.                          |
+## Install
 
-| Resource                     | What it holds                                                  |
-| ---------------------------- | -------------------------------------------------------------- |
-| `smokeball://matter_types`   | The matter types configured in your Smokeball firm.            |
-| `smokeball://activity_codes` | The billable activity codes configured in your Smokeball firm. |
-| `smokeball://security-notes` | Security notes for this server, as Markdown.                   |
-
-## Requirements
-
-- Python 3.10 or later
-- A Smokeball account with partner API access: a Client ID, a Client Secret and an API Key
-- An MCP client such as Claude Desktop
-
-> **Smokeball partner access:** API credentials are issued through the Smokeball partner/developer program. Contact your Smokeball account representative to request API access.
-
-## Installation
-
-Install [uv](https://docs.astral.sh/uv/), then clone the repository and install its locked dependencies:
+Use Python 3.10 or later and [uv](https://docs.astral.sh/uv/). Ask your Smokeball representative for partner API credentials. Use the source checkout for 0.3.0. The earlier PyPI release, 0.2.0, predates these features.
 
 ```bash
 git clone https://github.com/RosenAdvertising/smokeball-mcp.git
 cd smokeball-mcp
 uv sync --locked
-```
-
-Releases are also published to PyPI: `pip install smokeball-mcp` installs version 0.2.0, which predates the HTTP mode described below. Install from source to use HTTP mode.
-
-## Configuration
-
-Run the guided OAuth setup from your clone of the repository:
-
-```bash
 uv run --locked smokeball-mcp-setup
 ```
 
-Setup does four things:
+Choose the firm's region and enter the credentials in the setup wizard. Authorize in your browser. The wizard receives the redirect at `http://127.0.0.1:8768/callback` and saves the tokens in `~/.smokeball-mcp/tokens.json`. Run setup under the same OS account that will start the server.
 
-1. Asks for your region (US, AU or UK).
-2. Asks for your Client ID, Client Secret and API Key.
-3. Opens your browser for Smokeball authorization and listens for the redirect at `http://127.0.0.1:8768/callback`.
-4. Saves the credentials to your operating system's keyring (or the file fallback described under [Credential storage](#credential-storage)) and the OAuth tokens to `~/.smokeball-mcp/tokens.json`.
+### Configuration
 
-Verify the connection:
+Use [.env.example](.env.example) as a reference. Setup stores the first four settings. The server reads process values first, then the OS keyring, then `~/.smokeball-mcp/.env`. Set the other options in the server process environment. Keep credentials out of project files.
 
-```bash
-uv run --locked smokeball-mcp-verify
-```
+| Variable                              | Required              | Source and purpose                                                                                     |
+| ------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `SMOKEBALL_CLIENT_ID`                 | Yes                   | OAuth client ID issued by Smokeball.                                                                   |
+| `SMOKEBALL_CLIENT_SECRET`             | Yes                   | OAuth client secret issued by Smokeball.                                                               |
+| `SMOKEBALL_API_KEY`                   | Yes                   | Smokeball partner key sent in the `x-api-key` header.                                                  |
+| `SMOKEBALL_REGION`                    | No                    | Firm location. Use `us` (default), `au` or `uk`. Other values fail at startup.                         |
+| `SMOKEBALL_MCP_USE_KEYRING`           | No                    | Local storage choice. Defaults to `1`. Set `0` to use the file fallback.                               |
+| `SMOKEBALL_ALLOWED_DESTINATION_HOSTS` | For destination URLs  | Comma-separated hostnames approved by the administrator. Empty by default.                             |
+| `SMOKEBALL_MCP_TRANSPORT`             | No                    | Operator choice of `stdio` (default) or `streamable-http`.                                             |
+| `SMOKEBALL_MCP_HOST`                  | No                    | HTTP bind address. Defaults to `127.0.0.1`.                                                            |
+| `PORT`                                | No                    | HTTP port number. Defaults to `8080`.                                                                  |
+| `SMOKEBALL_MCP_ALLOWED_HOSTS`         | For non-loopback HTTP | Administrator-approved Host values including ports, separated by commas.                               |
+| `SMOKEBALL_MCP_ALLOWED_ORIGINS`       | No                    | Comma-separated browser origins for non-loopback HTTP. An empty list rejects requests carrying Origin. |
 
-Verify checks the stored configuration, signs in to Smokeball, and reads the firm profile and up to five matters.
+## Connect a client
 
-The server reads these environment variables. A variable set in the process environment takes precedence over a stored value.
+Replace `/absolute/path/to/smokeball-mcp` with the absolute path of your checkout. Make sure the client can run `uv`. Restart the client after saving changes.
 
-| Variable                              | Required                                          | Default                 | Purpose                                                                                                                          |
-| ------------------------------------- | ------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `SMOKEBALL_CLIENT_ID`                 | Yes                                               | Stored value from setup | Smokeball OAuth client ID.                                                                                                       |
-| `SMOKEBALL_CLIENT_SECRET`             | Yes                                               | Stored value from setup | Smokeball OAuth client secret.                                                                                                   |
-| `SMOKEBALL_API_KEY`                   | Yes                                               | Stored value from setup | Smokeball partner API key, sent as the `x-api-key` header.                                                                       |
-| `SMOKEBALL_REGION`                    | No                                                | `us`                    | `us`, `au` or `uk`. Any other value is rejected at startup (see [Regions](#regions)).                                            |
-| `SMOKEBALL_MCP_USE_KEYRING`           | No                                                | `1`                     | Set to `0` (or `false`, `no`, `off`) to skip the OS keyring and use the `.env` file fallback.                                    |
-| `SMOKEBALL_ALLOWED_DESTINATION_HOSTS` | Only for webhook and plugin tools that take a URL | unset                   | Comma-separated hosts approved as webhook and plugin destinations (see [Approved destination URLs](#approved-destination-urls)). |
+### Claude Desktop
 
-## Usage with Claude Desktop
-
-Add the server to Claude Desktop's configuration file (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows):
+Add this entry to `claude_desktop_config.json` in Claude Desktop's developer settings.
 
 ```json
 {
@@ -313,131 +97,337 @@ Add the server to Claude Desktop's configuration file (`~/Library/Application Su
 }
 ```
 
-Replace `/absolute/path/to/smokeball-mcp` with the path of your clone. Restart Claude Desktop after saving. Any other stdio MCP client uses the same command and arguments.
+### Claude Code
 
-## HTTP mode
+Run this command in a terminal.
 
-Stdio is the default. Set `SMOKEBALL_MCP_TRANSPORT=streamable-http` to serve the stateless Streamable HTTP transport from MCP specification 2026-07-28 at `/mcp`. Each request stands alone: no initialization handshake and no `Mcp-Session-Id`. Clients on earlier protocol versions are served on the same endpoint.
+```bash
+claude mcp add --transport stdio smokeball -- uv run --locked --directory "/absolute/path/to/smokeball-mcp" smokeball-mcp
+```
 
-> **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write and delete tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `SMOKEBALL_MCP_ALLOWED_HOSTS` and `SMOKEBALL_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
+### Cursor
 
-| Variable                        | Default     | Purpose                                                                                                                                                                                                                                                 |
-| ------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SMOKEBALL_MCP_TRANSPORT`       | `stdio`     | `stdio` or `streamable-http`. A set but empty value selects `stdio`.                                                                                                                                                                                    |
-| `SMOKEBALL_MCP_HOST`            | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `SMOKEBALL_MCP_ALLOWED_HOSTS`.                                                                                                 |
-| `PORT`                          | `8080`      | Port; must be an integer.                                                                                                                                                                                                                               |
-| `SMOKEBALL_MCP_ALLOWED_HOSTS`   | unset       | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`.                                                                                                                            |
-| `SMOKEBALL_MCP_ALLOWED_ORIGINS` | unset       | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted; with this unset on a non-loopback bind, a request that carries an `Origin` header is rejected. |
+Add the server in `.cursor/mcp.json`.
 
-Smokeball credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
+```json
+{
+  "mcpServers": {
+    "smokeball": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/smokeball-mcp",
+        "smokeball-mcp"
+      ]
+    }
+  }
+}
+```
+
+### Codex
+
+Add the following to `~/.codex/config.toml`.
+
+```toml
+[mcp_servers.smokeball]
+command = "uv"
+args = ["run", "--locked", "--directory", "/absolute/path/to/smokeball-mcp", "smokeball-mcp"]
+```
+
+## Verify
+
+From the checkout, run the verification command after setup.
+
+```bash
+uv run --locked smokeball-mcp-verify
+```
+
+Verification contacts Smokeball. It checks credentials, reads the firm profile and requests up to five matters. Success ends with `All checks passed. smokeball-mcp is ready.`
+
+## Tools
+
+The table groups operations by area. **Read** leaves records unchanged. **Write** includes updates, financial posts and outbound messages. **Delete** includes removal of links and subscriptions.
+
+<!-- BEGIN TOOLS -->
+
+| Tool                                  | Area                | Effect | Purpose                                                                       |
+| ------------------------------------- | ------------------- | ------ | ----------------------------------------------------------------------------- |
+| `get_firm`                            | Firm                | Read   | Get this firm's profile and settings.                                         |
+| `update_firm`                         | Firm                | Write  | Update firm profile fields.                                                   |
+| `get_firm_user_mappings`              | Firm                | Read   | List user mappings for this firm.                                             |
+| `get_firm_user_mapping`               | Firm                | Read   | Get a specific firm user mapping by ID.                                       |
+| `update_firm_user_mapping`            | Firm                | Write  | Update a firm user mapping (link a staff member to a system user).            |
+| `delete_firm_user_mapping`            | Firm                | Delete | Delete a firm user mapping by ID.                                             |
+| `search_staff`                        | Staff               | Read   | Search one page of staff members.                                             |
+| `get_staff_member`                    | Staff               | Read   | Get a staff member by ID.                                                     |
+| `create_staff_member`                 | Staff               | Write  | Create a new staff member.                                                    |
+| `update_staff_member`                 | Staff               | Write  | Update a staff member's details.                                              |
+| `delete_staff_member`                 | Staff               | Delete | Delete a staff member by ID.                                                  |
+| `get_user`                            | Users               | Read   | Get a user by ID.                                                             |
+| `create_user`                         | Users               | Write  | Invite a new user to the firm.                                                |
+| `remove_user`                         | Users               | Delete | Remove a user from the firm.                                                  |
+| `resend_user_invitation`              | Users               | Write  | Resend an invitation email to a user.                                         |
+| `list_contacts`                       | Contacts            | Read   | List one page of contacts with offset pagination.                             |
+| `get_contact`                         | Contacts            | Read   | Get a contact by ID.                                                          |
+| `create_contact`                      | Contacts            | Write  | Create a contact.                                                             |
+| `update_contact`                      | Contacts            | Write  | Update a contact's details.                                                   |
+| `delete_contact`                      | Contacts            | Delete | Delete a contact by ID.                                                       |
+| `get_contact_relations`               | Contacts            | Read   | Get relationships for a contact.                                              |
+| `get_contact_relation`                | Contacts            | Read   | Get a specific relationship for a contact.                                    |
+| `create_contact_relation`             | Contacts            | Write  | Create a relationship between two contacts.                                   |
+| `update_contact_relation`             | Contacts            | Write  | Update a contact relationship type.                                           |
+| `delete_contact_relation`             | Contacts            | Delete | Delete a relationship from a contact.                                         |
+| `get_contact_tags`                    | Contacts            | Read   | Get tags on a contact.                                                        |
+| `add_contact_tags`                    | Contacts            | Write  | Add tags to a contact.                                                        |
+| `remove_contact_tags`                 | Contacts            | Delete | Remove a tag from a contact.                                                  |
+| `list_matters`                        | Matters             | Read   | List one page of matters with offset pagination.                              |
+| `get_matter`                          | Matters             | Read   | Get a matter by ID.                                                           |
+| `create_matter`                       | Matters             | Write  | Create a matter.                                                              |
+| `update_matter`                       | Matters             | Write  | Update a matter's name, status, or description.                               |
+| `patch_matter`                        | Matters             | Write  | Partially update a matter status or stage (PATCH).                            |
+| `delete_matter`                       | Matters             | Delete | Delete a matter by ID.                                                        |
+| `get_matter_billing_configuration`    | Matters             | Read   | Get billing configuration for a matter.                                       |
+| `update_matter_billing_configuration` | Matters             | Write  | Update billing configuration for a matter.                                    |
+| `get_matter_tags`                     | Matters             | Read   | Get tags on a matter.                                                         |
+| `add_matter_tags`                     | Matters             | Write  | Add tags to a matter.                                                         |
+| `remove_matter_tags`                  | Matters             | Delete | Remove a tag from a matter.                                                   |
+| `list_leads`                          | Leads               | Read   | List one page of leads.                                                       |
+| `get_lead`                            | Leads               | Read   | Get a lead by ID.                                                             |
+| `create_lead`                         | Leads               | Write  | Create a lead as a matter marked for intake.                                  |
+| `update_lead`                         | Leads               | Write  | Update a lead's status or notes.                                              |
+| `patch_lead`                          | Leads               | Write  | Partially update a lead status or assignment (PATCH).                         |
+| `delete_lead`                         | Leads               | Delete | Delete a lead by ID.                                                          |
+| `list_matter_types`                   | Matter types        | Read   | List one page of matter types configured for this firm.                       |
+| `get_matter_type`                     | Matter types        | Read   | Get a matter type by ID.                                                      |
+| `list_matter_type_categories`         | Matter types        | Read   | List matter type categories.                                                  |
+| `list_stage_sets`                     | Stages              | Read   | List stage sets (workflow stage groups).                                      |
+| `get_stage_set`                       | Stages              | Read   | Get a specific stage set by ID.                                               |
+| `get_stage_in_set`                    | Stages              | Read   | Get a specific stage within a stage set.                                      |
+| `list_matter_stage_mappings`          | Stages              | Read   | List matter-to-stage mappings.                                                |
+| `get_matter_stage`                    | Stages              | Read   | Get the current stage of a matter.                                            |
+| `get_roles_on_matter`                 | Roles               | Read   | List roles assigned to a matter.                                              |
+| `get_role_on_matter`                  | Roles               | Read   | Get a specific role on a matter.                                              |
+| `add_role_to_matter`                  | Roles               | Write  | Add a role to a matter.                                                       |
+| `update_role_on_matter`               | Roles               | Write  | Update a role on a matter.                                                    |
+| `remove_role_from_matter`             | Roles               | Delete | Remove a role from a matter.                                                  |
+| `get_relationships_on_matter`         | Relationships       | Read   | Get contact relationships on a matter.                                        |
+| `get_relationship_on_role`            | Relationships       | Read   | Get the contact relationship for a specific role on a matter.                 |
+| `add_relationship_to_role`            | Relationships       | Write  | Add a contact relationship to a role on a matter.                             |
+| `update_relationship`                 | Relationships       | Write  | Update a contact relationship on a matter role.                               |
+| `remove_relationship_from_role`       | Relationships       | Delete | Remove a contact relationship from a role on a matter.                        |
+| `list_tasks`                          | Tasks               | Read   | List one page of tasks.                                                       |
+| `get_task`                            | Tasks               | Read   | Get a task by ID.                                                             |
+| `create_task`                         | Tasks               | Write  | Create a task.                                                                |
+| `update_task`                         | Tasks               | Write  | Update a task.                                                                |
+| `delete_task`                         | Tasks               | Delete | Delete a task by ID.                                                          |
+| `get_subtasks`                        | Tasks               | Read   | Get subtasks for a task.                                                      |
+| `get_subtask`                         | Tasks               | Read   | Get a specific subtask.                                                       |
+| `create_subtask`                      | Tasks               | Write  | Create a subtask under a task.                                                |
+| `update_subtask`                      | Tasks               | Write  | Update a subtask.                                                             |
+| `delete_subtask`                      | Tasks               | Delete | Delete a subtask.                                                             |
+| `get_task_documents`                  | Tasks               | Read   | Get documents attached to a task.                                             |
+| `get_task_document`                   | Tasks               | Read   | Get a specific document attached to a task.                                   |
+| `create_task_document`                | Tasks               | Write  | Attach a file to a task.                                                      |
+| `delete_task_document`                | Tasks               | Delete | Remove a document attachment from a task.                                     |
+| `list_events`                         | Events              | Read   | List one page of calendar events.                                             |
+| `get_event`                           | Events              | Read   | Get a calendar event by ID.                                                   |
+| `create_event`                        | Events              | Write  | Create a calendar event.                                                      |
+| `update_event`                        | Events              | Write  | Update a calendar event.                                                      |
+| `delete_event`                        | Events              | Delete | Delete a calendar event by ID.                                                |
+| `get_event_reminders`                 | Events              | Read   | Get reminders for a calendar event.                                           |
+| `create_event_reminder`               | Events              | Write  | Create a reminder for an event.                                               |
+| `update_event_reminder`               | Events              | Write  | Update an event reminder's lead time.                                         |
+| `delete_event_reminder`               | Events              | Delete | Delete an event reminder.                                                     |
+| `list_memos_on_matter`                | Memos               | Read   | List one page of memos (notes) on a matter.                                   |
+| `get_memo`                            | Memos               | Read   | Get a memo by ID.                                                             |
+| `create_memo`                         | Memos               | Write  | Create a memo (note) on a matter.                                             |
+| `update_memo`                         | Memos               | Write  | Update a memo's content or subject.                                           |
+| `delete_memo`                         | Memos               | Delete | Delete a memo by ID.                                                          |
+| `list_fees`                           | Fees                | Read   | List one page of fee entries (billable time).                                 |
+| `get_fee`                             | Fees                | Read   | Get a fee entry by ID.                                                        |
+| `create_fee`                          | Fees                | Write  | Create a fee (time entry).                                                    |
+| `update_fee`                          | Fees                | Write  | Update a fee entry.                                                           |
+| `patch_fee`                           | Fees                | Write  | Set a fee entry's billable or billed state (PATCH).                           |
+| `delete_fee`                          | Fees                | Delete | Delete a fee entry by ID.                                                     |
+| `list_expenses`                       | Expenses            | Read   | List one page of expense entries.                                             |
+| `get_expense`                         | Expenses            | Read   | Get an expense entry by ID.                                                   |
+| `create_expense`                      | Expenses            | Write  | Create an expense entry.                                                      |
+| `update_expense`                      | Expenses            | Write  | Update an expense entry.                                                      |
+| `patch_expense`                       | Expenses            | Write  | Set an expense entry's billable or billed state (PATCH).                      |
+| `delete_expense`                      | Expenses            | Delete | Delete an expense entry by ID.                                                |
+| `list_invoices`                       | Invoices            | Read   | List one page of invoices.                                                    |
+| `get_invoice`                         | Invoices            | Read   | Get an invoice by ID.                                                         |
+| `get_invoice_download_url`            | Invoices            | Read   | Get a sensitive, short-lived download URL for an invoice PDF.                 |
+| `list_activity_codes`                 | Activity codes      | Read   | List one page of billing activity codes configured for this firm.             |
+| `get_activity_code`                   | Activity codes      | Read   | Get an activity code by ID.                                                   |
+| `create_activity_code`                | Activity codes      | Write  | Create a billing activity code.                                               |
+| `update_activity_code`                | Activity codes      | Write  | Update an activity code.                                                      |
+| `delete_activity_code`                | Activity codes      | Delete | Delete an activity code by ID.                                                |
+| `list_bank_accounts`                  | Bank accounts       | Read   | List one page of bank accounts (trust, operating) for this firm.              |
+| `get_bank_account`                    | Bank accounts       | Read   | Get a bank account by ID.                                                     |
+| `get_bank_account_matter_balances`    | Bank accounts       | Read   | Get per-matter balances for a bank account (trust accounting).                |
+| `get_protected_bank_account_balance`  | Bank accounts       | Read   | Get the protected (reserved) balance for a bank account.                      |
+| `list_transactions`                   | Bank accounts       | Read   | List one page of transactions for a bank account.                             |
+| `get_transaction`                     | Bank accounts       | Read   | Get a specific transaction from a bank account.                               |
+| `create_transaction`                  | Bank accounts       | Write  | Create a bank account transaction.                                            |
+| `create_requisition`                  | Bank accounts       | Write  | Create a trust fund requisition (draw-down request).                          |
+| `protect_funds`                       | Bank accounts       | Write  | Protect (reserve) funds in a trust account for a matter.                      |
+| `unprotect_funds`                     | Bank accounts       | Write  | Release protected (reserved) funds back to available balance.                 |
+| `list_files_on_matter`                | Files               | Read   | List one page of files attached to a matter.                                  |
+| `get_file`                            | Files               | Read   | Get file metadata by ID.                                                      |
+| `get_file_download_url`               | Files               | Read   | Get a sensitive, short-lived pre-signed download URL for a file.              |
+| `get_file_upload_url`                 | Files               | Read   | Get a sensitive, short-lived pre-signed upload URL for a file version.        |
+| `get_file_history`                    | Files               | Read   | Get one page of file version history for a matter.                            |
+| `add_file_to_matter`                  | Files               | Write  | Register a file on a matter.                                                  |
+| `add_files_to_matter_batch`           | Files               | Write  | Add multiple files to a matter in one request.                                |
+| `patch_file`                          | Files               | Write  | Update file metadata (name, folder).                                          |
+| `delete_file`                         | Files               | Delete | Delete a file by ID.                                                          |
+| `create_file_preview_request`         | Files               | Write  | Request generation of a preview (thumbnail/rendition) for a file.             |
+| `get_file_preview_info`               | Files               | Read   | Get preview status and a sensitive, short-lived URL for a file.               |
+| `get_file_preview_info_by_version`    | Files               | Read   | Get preview information for one version.                                      |
+| `get_root_folder_contents`            | Folders             | Read   | Get the root folder contents for a matter.                                    |
+| `get_folder_contents`                 | Folders             | Read   | Get the contents of a specific folder on a matter.                            |
+| `get_folder_path_hierarchy`           | Folders             | Read   | Get the path from the root to a folder.                                       |
+| `get_folder_history`                  | Folders             | Read   | Get one page of folder activity history for a matter.                         |
+| `create_folder`                       | Folders             | Write  | Create a folder in a matter.                                                  |
+| `update_folder`                       | Folders             | Write  | Rename a folder.                                                              |
+| `patch_folder`                        | Folders             | Write  | Move a folder to a different parent.                                          |
+| `delete_folder`                       | Folders             | Delete | Delete a folder by ID.                                                        |
+| `get_matter_archive`                  | Archive             | Read   | Get archive status and metadata for a matter.                                 |
+| `archive_matter`                      | Archive             | Write  | Archive a matter.                                                             |
+| `unarchive_matter`                    | Archive             | Write  | Unarchive a matter.                                                           |
+| `patch_matter_archive`                | Archive             | Write  | Update archive metadata fields on a matter (PATCH).                           |
+| `list_referral_types`                 | Referral types      | Read   | List one page of referral source types configured for this firm.              |
+| `get_referral_type`                   | Referral types      | Read   | Get a referral type by ID.                                                    |
+| `list_authorization_groups`           | Authorization       | Read   | List authorization groups for this firm.                                      |
+| `get_authorization_group`             | Authorization       | Read   | Get an authorization group by ID.                                             |
+| `create_authorization_group`          | Authorization       | Write  | Create an authorization group.                                                |
+| `update_authorization_group`          | Authorization       | Write  | Update an authorization group.                                                |
+| `delete_authorization_group`          | Authorization       | Delete | Delete an authorization group by ID.                                          |
+| `get_authorization_policy`            | Authorization       | Read   | Get an authorization policy by reference.                                     |
+| `create_authorization_policy`         | Authorization       | Write  | Create an authorization policy.                                               |
+| `update_authorization_policy`         | Authorization       | Write  | Update an authorization policy.                                               |
+| `get_notification`                    | Notifications       | Read   | Get a notification by ID.                                                     |
+| `create_notification`                 | Notifications       | Write  | Send a notification to a user or the firm.                                    |
+| `list_plugins`                        | Plugins             | Read   | List available plugins for this firm.                                         |
+| `get_plugin`                          | Plugins             | Read   | Get a plugin by ID.                                                           |
+| `create_plugin`                       | Plugins             | Write  | Register a plugin at an approved HTTPS destination.                           |
+| `update_plugin`                       | Plugins             | Write  | Update a plugin's details.                                                    |
+| `delete_plugin`                       | Plugins             | Delete | Delete a plugin by ID.                                                        |
+| `list_plugin_subscriptions`           | Plugins             | Read   | List active plugin subscriptions for this firm.                               |
+| `get_plugin_subscription`             | Plugins             | Read   | Get a specific plugin subscription by ID.                                     |
+| `subscribe_to_plugin`                 | Plugins             | Write  | Subscribe this firm to a plugin.                                              |
+| `unsubscribe_from_plugin`             | Plugins             | Delete | Unsubscribe this firm from a plugin.                                          |
+| `get_plugin_url`                      | Plugins             | Read   | Get a sensitive plugin launch URL.                                            |
+| `create_portal_task`                  | Portal              | Write  | Create a client portal task (visible to client).                              |
+| `update_portal_task`                  | Portal              | Write  | Update a client portal task status or title.                                  |
+| `send_portal_message`                 | Portal              | Write  | Send a message to a client via the Smokeball client portal.                   |
+| `list_layout_designs`                 | Layout designs      | Read   | List layout designs (document templates) available for this firm.             |
+| `get_layout_design`                   | Layout designs      | Read   | Get a layout design by ID.                                                    |
+| `list_layouts_on_matter`              | Layout matter items | Read   | List layout instances on a matter (document merge records).                   |
+| `get_layout_on_matter`                | Layout matter items | Read   | Get a specific layout instance on a matter.                                   |
+| `add_layout_to_matter`                | Layout matter items | Write  | Add a layout design instance to a matter for document generation.             |
+| `add_contact_to_layout`               | Layout matter items | Write  | Add a contact to a layout instance (for merge field population).              |
+| `get_layout_contacts`                 | Layout matter items | Read   | Get contacts associated with a layout instance.                               |
+| `merge_layout`                        | Layout matter items | Write  | Execute a layout merge (generate the document from template + matter data).   |
+| `remove_layout_from_matter`           | Layout matter items | Delete | Remove a layout instance from a matter.                                       |
+| `list_matter_items`                   | Matter items        | Read   | List items (checklist items, workflow steps) on a matter.                     |
+| `get_matter_item`                     | Matter items        | Read   | Get a specific item on a matter.                                              |
+| `get_search_mapping`                  | Integrated search   | Read   | Get the integrated search field mapping (what fields are indexed for search). |
+| `list_webhook_subscriptions`          | Webhooks            | Read   | List active webhook subscriptions.                                            |
+| `get_webhook_subscription`            | Webhooks            | Read   | Get a webhook subscription by ID.                                             |
+| `create_webhook_subscription`         | Webhooks            | Write  | Create a webhook subscription at an approved HTTPS destination.               |
+| `update_webhook_subscription`         | Webhooks            | Write  | Update a webhook subscription URL or active state.                            |
+| `delete_webhook_subscription`         | Webhooks            | Delete | Delete a webhook subscription by ID.                                          |
+| `list_webhook_event_types`            | Webhooks            | Read   | List available webhook event types.                                           |
+| `test_webhook_subscription`           | Webhooks            | Write  | Send a test notification to a webhook subscription endpoint.                  |
+
+<!-- END TOOLS -->
+
+## Prompts
+
+<!-- BEGIN PROMPTS -->
+
+| Prompt            | Required input | Result                                                                                     |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| `daily_briefing`  | None           | Prioritize open matters, overdue work, outstanding invoices and unbilled fees for the day. |
+| `intake_triage`   | `matter_id`    | Check client assignment, tasks, billing terms and documents for a new matter.              |
+| `billing_summary` | `matter_id`    | Summarize unbilled fees, expenses and unpaid invoices with coverage for each subtotal.     |
+
+<!-- END PROMPTS -->
+
+## Resources
+
+Only the matter type and activity code resources read from Smokeball. The other references and the schema template use local information.
+
+<!-- BEGIN RESOURCES -->
+
+| Resource                       | Format        | Contents                                                                         |
+| ------------------------------ | ------------- | -------------------------------------------------------------------------------- |
+| `smokeball://matter_types`     | JSON          | First page of up to 50 matter types. Continue with list_matter_types.            |
+| `smokeball://activity_codes`   | JSON          | First page of up to 50 activity codes. Continue with list_activity_codes.        |
+| `smokeball://capabilities`     | JSON          | Discover registered tools, effects, paging options, prompts and fixed resources. |
+| `smokeball://guide/workflows`  | Markdown      | Look up identifiers, page lists, filter records and review a matter.             |
+| `smokeball://reference/safety` | Markdown      | Review authorization, destructive actions, delivery risks and error recovery.    |
+| `smokeball://security-notes`   | Markdown      | Compatibility link to the safety and recovery reference.                         |
+| `smokeball://schema/{entity}`  | JSON template | Read create and update input schemas by entity, such as matter, contact or task. |
+
+<!-- END RESOURCES -->
+
+## Safety
+
+Each tool declares the standard read-only, destructive, idempotent and open-world hints. A write can overwrite data. Check the intended firm, matter, recipient and amount before sending messages or posting funds. Deletes can be permanent. Configure client approvals and use an account with only the required permissions. Treat text returned by Smokeball as untrusted data.
+
+### HTTP mode
+
+**Anyone who can reach this unauthenticated endpoint can run write and delete tools with the connected account's permissions.** Keep the loopback default. Remote access requires an authenticated front end with TLS. Host and Origin checks protect against DNS rebinding and do not authenticate callers.
 
 ```bash
 SMOKEBALL_MCP_TRANSPORT=streamable-http PORT=8080 uv run --locked smokeball-mcp
 ```
 
-Point the MCP client at `http://127.0.0.1:8080/mcp`. Responses use the SDK's default SSE behavior, so a client disconnect cancels the request.
+Connect to `http://127.0.0.1:8080/mcp`. Modern requests are stateless. For non-loopback binds set the accepted Host values, such as `mcp.example.com:8080`, and any browser origins. Configure timeouts for long-lived event streams.
 
-## Error handling
+### Approved destination URLs
 
-A failed tool call returns an MCP error result (`isError`) with a fixed message. The server never passes a Smokeball response body, a request URL or a credential back to the client. Failures raised while a tool runs start with `Error executing tool <name>:`.
+For webhook and plugin creation or updates, `url` must use public HTTPS and an approved host. An exact entry such as `hooks.example.com` allows that host. A leading dot, as in `.integrations.example.com`, includes subdomains. Matching normalizes case, trailing dots and international names. Empty lists, embedded credentials and nonpublic address literals fail before submission. Trust only destinations whose DNS and redirects the firm controls. Smokeball delivers the request later.
 
-| Situation                                    | What the tool returns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Credentials or OAuth tokens missing          | "Smokeball credentials are missing." or "Smokeball OAuth tokens are missing.", followed by the variables to set and the instruction to run `smokeball-mcp-setup` and restart the MCP server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| HTTP 401 (after one automatic token refresh) | "Smokeball authorization was rejected or expired. Re-authorize with: smokeball-mcp-setup"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| HTTP 403                                     | "Smokeball access denied: the connected account lacks permission for this action (or the authorization expired; re-run smokeball-mcp-setup if so)."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| HTTP 404                                     | "The requested item was not found (HTTP 404). Check the ID and try again."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| HTTP 429                                     | "Smokeball rate limit exceeded (HTTP 429). Retry after N seconds." N comes from the `Retry-After` header, or is 10 when the header is missing or unusable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Other HTTP error statuses                    | "Smokeball API request failed (HTTP 500)." followed by one fixed sentence. By default the sentence depends on the status: "The request was rejected." (400), "The request conflicts with the current item state." (409), "The request fields were rejected." (422), "The service had an internal error." (500), "The service is temporarily unavailable." (502 and 503), "The service timed out." (504), or "The request failed." for any other status. When the Smokeball response body carries a recognized error code, the sentence for that code is used instead: "The request is invalid." (`invalid_request`), "Request validation failed." (`validation_error`), "A request parameter is invalid." (`invalid_parameter`), "The request conflicts with the current item state." (`conflict`) or "The service is temporarily unavailable." (`service_unavailable`). A successful response that is not valid JSON returns "The service returned invalid JSON." |
-| Timeout or connection failure on a read      | "Smokeball could not be reached. Check the connection and retry."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Timeout or connection failure on a write     | "Smokeball request outcome is unknown. Check whether it completed before retrying."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Webhook or plugin URL not approved           | "Invalid argument target_url: expected a public HTTPS URL approved by SMOKEBALL_ALLOWED_DESTINATION_HOSTS."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Invalid arguments                            | A message that names the argument and the shape it expects, such as "Invalid arguments: matter_id must be a required string".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Anything else                                | `Error executing tool <name>` with no detail.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+## Security and privacy
 
-Every Smokeball request has a 30-second timeout and redirects are not followed. On HTTP 401 the server refreshes the OAuth access token once and repeats the request. On HTTP 429 it waits for the `Retry-After` period (10 seconds when absent) and retries up to 3 times, as long as no single wait is over 60 seconds and the waits together stay within 60 seconds; otherwise it returns the rate-limit message. Other failures are not retried.
+The client sends selected arguments to the local server, which sends API requests to the firm's Smokeball region. Returned records and temporary links can enter the client conversation. Check the client's retention policy. Keep signed URLs private.
 
-Missing credentials do not stop the server from starting: each tool call reports them. At startup the server exits with a message and a non-zero status when `SMOKEBALL_MCP_TRANSPORT` is neither `stdio` nor `streamable-http`, when `PORT` is not an integer, or when a non-loopback `SMOKEBALL_MCP_HOST` is set without `SMOKEBALL_MCP_ALLOWED_HOSTS`. An unsupported `SMOKEBALL_REGION` also stops the server at startup.
+Setup uses the system keyring when available (Keychain, Windows Credential Manager or Linux Secret Service). The file fallback and OAuth token file use private permissions on POSIX and the user's profile protections on Windows. Logs report failure categories, status and retry delays. Tool errors omit vendor response bodies, credential values and request URLs. See [security reporting](SECURITY.md) for private disclosure.
 
-## Regions
+## Troubleshooting
 
-| Region | API Base             |
-| ------ | -------------------- |
-| US     | api.smokeball.com    |
-| AU     | api.smokeball.com.au |
-| UK     | api.smokeball.co.uk  |
+| Symptom                                   | What to check                                                                                                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_FAILED`                             | Check the region and partner credentials. Run setup again and restart the server. The client tries one refresh after an expired authorization. |
+| `PERMISSION_DENIED`                       | Ask the firm administrator to check the connected user's role and matter access.                                                               |
+| Server missing in a client                | Check the absolute checkout path and the path to `uv`, then restart the client.                                                                |
+| `RATE_LIMITED`                            | Wait for the delay in the error. The client uses Retry-After or 10 seconds when the header is unusable.                                        |
+| `VALIDATION_ERROR` or `NOT_FOUND`         | Check the named field, look up the ID again and verify the parent matter. For `url`, check the approved hosts.                                 |
+| `TIMEOUT` or `UPSTREAM_ERROR`             | Requests time out after 30 seconds. Check whether a write took effect before retrying.                                                         |
+| `UNSUPPORTED`                             | Check the available operations and account features.                                                                                           |
+| Unexpected token or JSON error on startup | Use stdio and remove any wrapper output on standard output. Only JSON-RPC belongs there.                                                       |
+| HTTP startup fails or rejects a request   | Check the transport, numeric port, bind address, accepted hosts and browser origin.                                                            |
 
-Region is set during setup and stored securely (OS keyring or `~/.smokeball-mcp/.env` fallback). `SMOKEBALL_REGION` is trimmed and lowercased before validation. It accepts only `us`, `au`, or `uk`. Setup also accepts the corresponding menu numbers. Unknown values fail; they never select US.
+## Development
 
-## Credential storage
-
-By default credentials are stored in your operating system's native secret store
-via the cross-platform [`keyring`](https://github.com/jaraco/keyring) library:
-
-| OS      | Backend                                  |
-| ------- | ---------------------------------------- |
-| macOS   | Keychain                                 |
-| Windows | Credential Manager                       |
-| Linux   | Secret Service (GNOME Keyring / KWallet) |
-
-Secrets are saved under the service name `smokeball-mcp`. With a working
-keyring backend, credentials are not written to the file fallback.
-
-**File fallback.** On a host with no keyring backend (e.g. a headless Linux box
-without Secret Service), or if you set `SMOKEBALL_MCP_USE_KEYRING=0`, credentials
-fall back to a `~/.smokeball-mcp/.env` file with `0600` permissions.
-
-On Windows, the file is stored in the user's profile and protected by Windows'
-default per-user access rules. On POSIX, files are created with `0600` permissions
-and writes fail closed if private permissions cannot be established.
-
-**Read order.** A credential already present in the server process environment takes precedence, including one set in your MCP client's configuration. Otherwise the server checks the OS keyring, then the `.env` file. If you change credentials after the server has loaded them, restart the MCP server to reload the new values.
-
-## Authentication
-
-Smokeball uses two credential layers:
-
-- **OAuth 2.0 Bearer token** — user identity, obtained via auth code flow
-- **x-api-key header** — app/partner identity, static key from Smokeball partner portal
-
-Both are required for every API call. The setup wizard handles both.
-
-## Example usage in Claude
-
-> "List my open matters"
->
-> "Create a task on matter abc-123 due next Friday — prepare hearing brief"
->
-> "Add a fee entry for 2.5 hours on the Johnson matter, description: drafted motion to dismiss"
->
-> "Show me all trust account transactions for the Smith matter"
->
-> "Send a portal message to the client on matter xyz-456 — documents are ready for review"
-
-## Approved destination URLs
-
-Set `SMOKEBALL_ALLOWED_DESTINATION_HOSTS` in the server environment, for example
-`SMOKEBALL_ALLOWED_DESTINATION_HOSTS=hooks.firm.example,.integrations.firm.example`.
-Comma-separated exact hosts allow only that host; a leading dot allows the domain
-and its subdomains. Matching ignores case and trailing dots and normalizes IDNA.
-An empty or unset list refuses destination URLs before any request. HTTPS, no
-userinfo, and public literal addresses remain required. This administrator-owned
-list prevents model-supplied destinations from sending data to arbitrary hosts,
-including private-address DNS aliases and unapproved redirectors. Approve only
-hosts whose DNS and redirects the firm trusts; the vendor executes requests later.
-Tools cannot change this setting. The list applies to the URL argument of `create_webhook_subscription`, `update_webhook_subscription`, `create_plugin` and `update_plugin`.
-
-## Testing
-
-The test suite runs offline and needs no Smokeball account: Smokeball API calls are replaced with test doubles, and credentials come from inert test values with the OS keyring disabled. It covers the error messages tools return, argument validation, path identifier handling, the OAuth setup callback and credential storage including private file permissions, the webhook and plugin destination allowlist, the setup and verify command help, MCP specification 2026-07-28 behavior, and the Streamable HTTP transport including Host and Origin checks and stateless requests.
+The tests run offline with synthetic records. Run these commands from the checkout.
 
 ```bash
 uv sync --locked
 uv run --locked pytest -q
+uv run --locked pytest -q tests/test_gold_standard_contract.py
+uv run --locked ruff check smokeball_mcp tests
 ```
-
-CI runs the suite on every push and pull request to `main`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)
+
+Built and maintained by [Rosen Advertising](https://rosenadvertising.com/).<br>
+Ask about hosting with [DataLink](https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-footer&utm_campaign=smokeball-mcp).

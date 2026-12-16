@@ -1,4 +1,4 @@
-"""Regressions for list controls, rejection logs, and PII hygiene."""
+"""List controls, rejection logs and privacy."""
 
 from __future__ import annotations
 
@@ -247,7 +247,7 @@ def test_matter_tag_rejections_are_logged_without_payload(
     assert result.is_error is True
     block = result.content[0]
     assert block.type == "text"
-    assert "error" in block.text
+    assert block.text.startswith("VALIDATION_ERROR: Invalid tags_json.")
     assert f"reason={reason}" in caplog.text
     assert "person-marker" not in caplog.text
     assert "matter-marker" not in caplog.text
@@ -716,4 +716,11 @@ def test_all_requests_calls_set_a_timeout() -> None:
                     source_file,
                     node.lineno,
                 )
-                assert isinstance(timeout, ast.Constant) and timeout.value == 30
+                if source_file == Path(client.__file__):
+                    assert (
+                        isinstance(timeout, ast.Name)
+                        and timeout.id == "REQUEST_TIMEOUT"
+                    )
+                    assert client.REQUEST_TIMEOUT == 30
+                else:
+                    assert isinstance(timeout, ast.Constant) and timeout.value == 30

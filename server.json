@@ -1,0 +1,89 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rosenadvertising/smokeball-mcp",
+  "title": "Smokeball MCP",
+  "description": "Manage Smokeball matters, contacts, tasks, billing and documents with a connected firm account.",
+  "repository": {
+    "url": "https://github.com/RosenAdvertising/smokeball-mcp",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "smokeball-mcp",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SMOKEBALL_CLIENT_ID",
+          "description": "Smokeball partner OAuth client ID.",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_CLIENT_SECRET",
+          "description": "Smokeball partner OAuth client secret.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SMOKEBALL_API_KEY",
+          "description": "Partner API key.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SMOKEBALL_REGION",
+          "description": "Firm region. Choose us, au or uk.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_MCP_USE_KEYRING",
+          "description": "Set to 0 to use file storage.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_ALLOWED_DESTINATION_HOSTS",
+          "description": "Approved plugin and webhook hostnames.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_MCP_TRANSPORT",
+          "description": "Use stdio for local clients.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_MCP_HOST",
+          "description": "HTTP bind address. Defaults to loopback.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "PORT",
+          "description": "HTTP listen port.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_MCP_ALLOWED_HOSTS",
+          "description": "Accepted HTTP Host values for a non-loopback bind.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SMOKEBALL_MCP_ALLOWED_ORIGINS",
+          "description": "Accepted HTTP Origin values for a non-loopback bind.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

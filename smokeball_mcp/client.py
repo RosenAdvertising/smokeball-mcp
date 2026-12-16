@@ -20,6 +20,12 @@ from smokeball_mcp.url_security import UnsafeURL, validate_public_https
 
 logger = logging.getLogger(__name__)
 _TOKEN_REFRESH_LOCK = Lock()
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
+MAX_RATE_RETRIES = 3
+MAX_RETRY_WAIT = 60
+REQUEST_TIMEOUT = 30
+PAGE_KEYS = ("value", "items", "data", "results", "Value", "Items")
 
 
 def _path_id(value, parameter: str) -> str:
@@ -71,7 +77,8 @@ class VendorHTTPError(RuntimeError):
 
 
 class RateLimitError(RuntimeError):
-    def __init__(self, retry_after):
+    def __init__(self, retry_after, retries=0):
+        self.retries = retries
         try:
             numeric = float(retry_after)
             self.retry_after = (
@@ -80,7 +87,7 @@ class RateLimitError(RuntimeError):
         except (TypeError, ValueError, OverflowError):
             self.retry_after = 10
         super().__init__(
-            f"Smokeball rate limit exceeded; retry_after_seconds={retry_after}"
+            f"Smokeball rate limit exceeded; retry_after_seconds={self.retry_after}"
         )
 
 
@@ -94,7 +101,8 @@ class ArgumentValidationError(ValueError):
 class TransportError(RuntimeError):
     """A sanitized transport failure retaining only whether the request writes."""
 
-    def __init__(self, method):
+    def __init__(self, method, *, timed_out=False):
+        self.timed_out = timed_out
         self.method = str(method).upper()
         self.outcome_unknown = self.method != "GET"
         super().__init__("request_transport_error")
@@ -157,7 +165,7 @@ REDIRECT_URI = "http://127.0.0.1:8768/callback"
 def _reject_webhook_url(reason: str) -> None:
     logger.warning("webhook_url_rejected reason=%s", reason)
     raise ArgumentValidationError(
-        "target_url",
+        "url",
         "a public HTTPS URL approved by SMOKEBALL_ALLOWED_DESTINATION_HOSTS",
     )
 
@@ -221,9 +229,9 @@ def _json_response(resp):
 
 
 def _validate_page(limit: int, offset: int) -> None:
-    if not 1 <= limit <= 200:
+    if not 1 <= limit <= MAX_LIMIT:
         logger.warning("list_request_rejected field=limit reason=out_of_range")
-        raise ArgumentValidationError("limit", "an integer from 1 to 200")
+        raise ArgumentValidationError("limit", f"an integer from 1 to {MAX_LIMIT}")
     if offset < 0:
         logger.warning("list_request_rejected field=offset reason=out_of_range")
         raise ArgumentValidationError("offset", "a non-negative integer")
@@ -234,7 +242,7 @@ def _cap_page(result, limit: int):
     if isinstance(result, list):
         return result[:limit]
     if isinstance(result, dict):
-        for key in ("value", "items", "data", "results", "Value", "Items"):
+        for key in PAGE_KEYS:
             items = result.get(key)
             if isinstance(items, list):
                 if len(items) <= limit:
@@ -295,12 +303,14 @@ class TokenManager:
                     "grant_type": "refresh_token",
                     "refresh_token": self.refresh_token,
                 },
-                timeout=30,
+                timeout=REQUEST_TIMEOUT,
                 allow_redirects=False,
             )
-        except requests.RequestException:
+        except requests.RequestException as exc:
             logger.warning("oauth_refresh_rejected reason=transport_error")
-            raise TransportError("POST") from None
+            raise TransportError(
+                "POST", timed_out=isinstance(exc, requests.Timeout)
+            ) from None
         if resp.status_code == 200:
             new_tokens = _json_response(resp)
             if "refresh_token" not in new_tokens:
@@ -357,14 +367,16 @@ class SmokeBallClient:
                 url,
                 params=params,
                 json=json_body,
-                timeout=30,
+                timeout=REQUEST_TIMEOUT,
                 allow_redirects=False,
             )
-        except requests.RequestException:
+        except requests.RequestException as exc:
             logger.warning(
                 "smokeball_request_rejected reason=transport_error method=%s", method
             )
-            raise TransportError(method) from None
+            raise TransportError(
+                method, timed_out=isinstance(exc, requests.Timeout)
+            ) from None
 
         if resp.status_code == 401 and retry:
             self.tm.refresh()
@@ -379,13 +391,13 @@ class SmokeBallClient:
                 _retry_sleep_total=_retry_sleep_total,
             )
 
-        if resp.status_code == 429 and _rate_retries < 3:
+        if resp.status_code == 429 and _rate_retries < MAX_RATE_RETRIES:
             wait = _retry_after_seconds(resp)
-            if wait > 60 or _retry_sleep_total + wait > 60:
+            if _retry_sleep_total + wait > MAX_RETRY_WAIT:
                 logger.warning(
                     "smokeball_request_rejected reason=rate_limit status=429"
                 )
-                raise RateLimitError(wait)
+                raise RateLimitError(wait, _rate_retries)
             logger.warning(
                 "smokeball_request_retry reason=rate_limit wait_seconds=%s", wait
             )
@@ -403,7 +415,7 @@ class SmokeBallClient:
         if resp.status_code == 429:
             retry_after = _retry_after_seconds(resp)
             logger.warning("smokeball_request_rejected reason=rate_limit status=429")
-            raise RateLimitError(retry_after)
+            raise RateLimitError(retry_after, _rate_retries)
 
         if resp.status_code == 204:
             return {}
@@ -446,7 +458,7 @@ class SmokeBallClient:
     def delete(self, path):
         return self._request("DELETE", path)
 
-    def _get_page(self, path, *, limit=50, offset=0, params=None):
+    def _get_page(self, path, *, limit=DEFAULT_LIMIT, offset=0, params=None):
         _validate_page(limit, offset)
         query = {"limit": limit, "offset": offset, **(params or {})}
         return _cap_page(self.get(path, query), limit)
@@ -475,7 +487,7 @@ class SmokeBallClient:
 
     # ── Staff ─────────────────────────────────────────────────────────────────
 
-    def search_staff(self, query=None, limit=50, offset=0):
+    def search_staff(self, query=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if query:
             params["query"] = query
@@ -509,7 +521,7 @@ class SmokeBallClient:
 
     # ── Contacts ──────────────────────────────────────────────────────────────
 
-    def list_contacts(self, limit=50, offset=0):
+    def list_contacts(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/contacts", limit=limit, offset=offset)
 
     def get_contact(self, contact_id):
@@ -589,7 +601,7 @@ class SmokeBallClient:
 
     # ── Matters ───────────────────────────────────────────────────────────────
 
-    def list_matters(self, limit=50, offset=0):
+    def list_matters(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/matters", limit=limit, offset=offset)
 
     def get_matter(self, matter_id):
@@ -648,7 +660,7 @@ class SmokeBallClient:
 
     # ── Leads ─────────────────────────────────────────────────────────────────
 
-    def list_leads(self, limit=50, offset=0):
+    def list_leads(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/leads", limit=limit, offset=offset)
 
     def get_lead(self, lead_id):
@@ -673,7 +685,7 @@ class SmokeBallClient:
 
     # ── Matter Types ──────────────────────────────────────────────────────────
 
-    def list_matter_types(self, limit=100, offset=0):
+    def list_matter_types(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/mattertypes", limit=limit, offset=offset)
 
     def get_matter_type(self, matter_type_id):
@@ -754,7 +766,7 @@ class SmokeBallClient:
 
     # ── Tasks ─────────────────────────────────────────────────────────────────
 
-    def get_tasks(self, matter_id=None, limit=50, offset=0):
+    def get_tasks(self, matter_id=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if matter_id:
             params["matterId"] = matter_id
@@ -812,7 +824,7 @@ class SmokeBallClient:
 
     # ── Events ────────────────────────────────────────────────────────────────
 
-    def get_events(self, matter_id=None, limit=50, offset=0):
+    def get_events(self, matter_id=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if matter_id:
             params["matterId"] = matter_id
@@ -849,7 +861,7 @@ class SmokeBallClient:
 
     # ── Memos ─────────────────────────────────────────────────────────────────
 
-    def get_memos_on_matter(self, matter_id, limit=50, offset=0):
+    def get_memos_on_matter(self, matter_id, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page(
             f"/matters/{_path_id(matter_id, 'matter_id')}/memos",
             limit=limit,
@@ -870,7 +882,7 @@ class SmokeBallClient:
 
     # ── Fees ──────────────────────────────────────────────────────────────────
 
-    def get_fees(self, matter_id=None, limit=50, offset=0):
+    def get_fees(self, matter_id=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if matter_id:
             params["matterId"] = matter_id
@@ -893,7 +905,7 @@ class SmokeBallClient:
 
     # ── Expenses ──────────────────────────────────────────────────────────────
 
-    def get_expenses(self, matter_id=None, limit=50, offset=0):
+    def get_expenses(self, matter_id=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if matter_id:
             params["matterId"] = matter_id
@@ -916,7 +928,7 @@ class SmokeBallClient:
 
     # ── Invoices ──────────────────────────────────────────────────────────────
 
-    def get_invoices(self, matter_id=None, limit=50, offset=0):
+    def get_invoices(self, matter_id=None, limit=DEFAULT_LIMIT, offset=0):
         params = {}
         if matter_id:
             params["matterId"] = matter_id
@@ -930,7 +942,7 @@ class SmokeBallClient:
 
     # ── Activity Codes ────────────────────────────────────────────────────────
 
-    def get_activity_codes(self, limit=100, offset=0):
+    def get_activity_codes(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/activitycodes", limit=limit, offset=offset)
 
     def get_activity_code(self, code_id):
@@ -947,7 +959,7 @@ class SmokeBallClient:
 
     # ── Bank Accounts ─────────────────────────────────────────────────────────
 
-    def get_bank_accounts(self, limit=50, offset=0):
+    def get_bank_accounts(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/bankaccounts", limit=limit, offset=offset)
 
     def get_bank_account(self, account_id):
@@ -963,7 +975,7 @@ class SmokeBallClient:
             f"/bankaccounts/{_path_id(account_id, 'account_id')}/protectedbalance"
         )
 
-    def get_transactions(self, account_id, limit=50, offset=0):
+    def get_transactions(self, account_id, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page(
             f"/bankaccounts/{_path_id(account_id, 'account_id')}/transactions",
             limit=limit,
@@ -997,7 +1009,7 @@ class SmokeBallClient:
 
     # ── Files ─────────────────────────────────────────────────────────────────
 
-    def get_files_on_matter(self, matter_id, limit=50, offset=0):
+    def get_files_on_matter(self, matter_id, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page(
             f"/matters/{_path_id(matter_id, 'matter_id')}/files",
             limit=limit,
@@ -1013,7 +1025,7 @@ class SmokeBallClient:
     def get_file_upload_url(self, file_id):
         return self.get(f"/files/{_path_id(file_id, 'file_id')}/uploadurl")
 
-    def get_file_history(self, matter_id, limit=50, offset=0):
+    def get_file_history(self, matter_id, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page(
             f"/matters/{_path_id(matter_id, 'matter_id')}/files/history",
             limit=limit,
@@ -1060,7 +1072,7 @@ class SmokeBallClient:
             f"/matters/{_path_id(matter_id, 'matter_id')}/folders/{_path_id(folder_id, 'folder_id')}/path"
         )
 
-    def get_folder_history(self, matter_id, limit=50, offset=0):
+    def get_folder_history(self, matter_id, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page(
             f"/matters/{_path_id(matter_id, 'matter_id')}/folders/history",
             limit=limit,
@@ -1094,7 +1106,7 @@ class SmokeBallClient:
 
     # ── Referral Types ────────────────────────────────────────────────────────
 
-    def get_referral_types(self, limit=100, offset=0):
+    def get_referral_types(self, limit=DEFAULT_LIMIT, offset=0):
         return self._get_page("/referraltypes", limit=limit, offset=offset)
 
     def get_referral_type(self, referral_type_id):
