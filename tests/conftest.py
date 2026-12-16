@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import pytest
 import requests
 from mcp import Client
+from mcp_text import require_text
 
 _TEST_ENV = {
     "SMOKEBALL_MCP_USE_KEYRING": "0",
@@ -65,6 +66,13 @@ def gold_adapter(vendor, tmp_path):
     async def factory(contract):
         async with Client(server.mcp, cache=None) as client:
             tools = await server.mcp.list_tools()
+            metadata = {}
+            for tool in tools:
+                assert tool.meta is not None, tool.name
+                metadata[tool.name] = {
+                    "group": tool.meta["group"],
+                    "pagination": PAGINATION.get(tool.name),
+                }
 
             async def error_probe(code, marker):
                 vendor.marker = marker
@@ -81,7 +89,7 @@ def gold_adapter(vendor, tmp_path):
                 try:
                     result = await client.call_tool("get_firm", {})
                     assert result.is_error
-                    return result.content[0].text
+                    return require_text(result.content[0])
                 finally:
                     vendor.status = 200
 
@@ -100,13 +108,7 @@ def gold_adapter(vendor, tmp_path):
                     for tool in tools
                     if tool.name.startswith(("get_", "list_", "search_"))
                 },
-                metadata={
-                    tool.name: {
-                        "group": tool.meta["group"],
-                        "pagination": PAGINATION.get(tool.name),
-                    }
-                    for tool in tools
-                },
+                metadata=metadata,
                 mutations=vendor.mutations,
                 error_probe=error_probe,
                 stdio="smokeball_mcp.server:main",

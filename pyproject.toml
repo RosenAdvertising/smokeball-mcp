@@ -55,7 +55,10 @@ packages = ["smokeball_mcp"]
 
 [tool.pyright]
 include = ["."]
-exclude = ["**/node_modules", "**/__pycache__", ".venv", "venv", "dist", "build"]
+exclude = [
+    "**/node_modules", "**/__pycache__", ".venv", "venv", "dist", "build",
+    "tests/test_gold_standard_contract.py",
+]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "basic"

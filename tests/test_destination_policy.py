@@ -100,6 +100,26 @@ def test_approved_destination_preserved(
 
 
 @pytest.mark.parametrize(
+    "options, expected",
+    [
+        ({}, {}),
+        ({"secret": None}, {}),
+        ({"secret": ""}, {}),
+        ({"secret": "example"}, {"secret": "example"}),
+    ],
+)
+def test_webhook_forwards_only_a_supplied_signing_secret(api, options, expected):
+    url = "https://hooks.example.com/event"
+    result = invoke(
+        "create_webhook_subscription", {"event_type": "probe", "url": url, **options}
+    )
+    assert not result.is_error, text(result)
+    api.post.assert_called_once_with(
+        "/webhooks/subscriptions", {"eventType": "probe", "url": url, **expected}
+    )
+
+
+@pytest.mark.parametrize(
     "name,args,key",
     [
         ("create_webhook_subscription", {"event_type": "probe"}, "url"),

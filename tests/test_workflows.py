@@ -9,8 +9,15 @@ import unittest
 import pytest
 import requests
 from mcp import Client
+from mcp.types import CallToolResult
+from mcp_text import require_text
 
 from smokeball_mcp import server
+
+
+def _payload(result: CallToolResult):
+    assert not result.is_error
+    return json.loads(require_text(result.content[0]))
 
 
 async def _guidance():
@@ -20,10 +27,10 @@ async def _guidance():
         for prompt in (await client.list_prompts()).prompts:
             args = {a.name: "42" for a in prompt.arguments or []}
             result = await client.get_prompt(prompt.name, arguments=args)
-            body = "\n".join(m.content.text for m in result.messages)
+            body = "\n".join(require_text(m.content) for m in result.messages)
             prompts[prompt.name] = (prompt.description or "") + "\n" + body
         notes = await client.read_resource("smokeball://security-notes")
-        return tools, prompts, notes.contents[0].text
+        return tools, prompts, require_text(notes.contents[0])
 
 
 class TestPromptRegistry(unittest.TestCase):
@@ -74,10 +81,11 @@ class TestPromptRegistry(unittest.TestCase):
 
 async def _prompt_calls(client, name):
     result = await client.get_prompt(name, {"matter_id": "demo-42"})
-    body = result.messages[0].content.text
+    body = require_text(result.messages[0].content)
     calls = {}
     for example in re.findall(r"`([^`]+)`", body):
         expr = ast.parse(example, mode="eval").body
+        assert isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
         calls[expr.func.id] = {
             kw.arg: ast.literal_eval(kw.value) for kw in expr.keywords
         }
@@ -99,30 +107,26 @@ async def test_intake_checks_the_assignment_and_last_file(vendor):
         roles = await client.call_tool(
             "get_roles_on_matter", calls["get_roles_on_matter"]
         )
-        assert json.loads(roles.content[0].text)[0]["contactId"] == "demo-client"
+        assert _payload(roles)[0]["contactId"] == "demo-client"
         config = await client.call_tool(
             "get_matter_billing_configuration",
             calls["get_matter_billing_configuration"],
         )
-        assert json.loads(config.content[0].text)["billingType"] == "Hourly"
+        assert _payload(config)["billingType"] == "Hourly"
         name = "list_files_on_matter"
         args = calls[name]
         assert args == {"matter_id": "demo-42", "limit": 200, "offset": 0}
-        first = json.loads((await client.call_tool(name, args)).content[0].text)
+        first = _payload(await client.call_tool(name, args))
         assert first["meta"] == {
             "returned": 200,
             "requested_limit": 200,
             "has_more": True,
             "next_offset": 200,
         }
-        second = json.loads(
-            (
-                await client.call_tool(
-                    name, {**args, "offset": first["meta"]["next_offset"]}
-                )
+        second = _payload(
+            await client.call_tool(
+                name, {**args, "offset": first["meta"]["next_offset"]}
             )
-            .content[0]
-            .text
         )
         assert first["value"] + second["value"] == files
         assert second["meta"] == {
@@ -166,18 +170,20 @@ async def test_billing_totals_follow_each_source_to_completion(
             and "Increase offset by the number returned" in body
         )
         args = calls[name]
-        first = json.loads((await client.call_tool(name, args)).content[0].text)
+        first = _payload(await client.call_tool(name, args))
         assert first["totalCount"] == 201 and first["meta"]["has_more"] is True
         subtotal = sum(row[field] for row in first["items"])
         second = await client.call_tool(
             name, {**args, "offset": first["meta"]["next_offset"]}
         )
         if interrupted:
-            assert second.is_error and second.content[0].text.startswith("TIMEOUT:")
+            assert second.is_error and require_text(second.content[0]).startswith(
+                "TIMEOUT:"
+            )
             assert subtotal == 400
             assert first["meta"]["returned"] < first["totalCount"]
         else:
-            last = json.loads(second.content[0].text)
+            last = _payload(second)
             assert last["meta"]["has_more"] is False
             assert subtotal + sum(row[field] for row in last["items"]) == 417
     assert vendor.reads == [
@@ -195,7 +201,7 @@ async def test_full_page_needs_a_followup_and_single_response_has_unknown_covera
     vendor.pages["/plugins", 0] = {"value": [{"id": "demo-plugin"}]}
     async with Client(server.mcp, cache=None) as client:
         first = await client.call_tool("list_matters", {"limit": 1})
-        meta = json.loads(first.content[0].text)["meta"]
+        meta = _payload(first)["meta"]
         assert meta == {
             "returned": 1,
             "requested_limit": 1,
@@ -203,9 +209,9 @@ async def test_full_page_needs_a_followup_and_single_response_has_unknown_covera
             "next_offset": 1,
         }
         last = await client.call_tool("list_matters", {"limit": 1, "offset": 1})
-        assert json.loads(last.content[0].text)["meta"]["has_more"] is False
+        assert _payload(last)["meta"]["has_more"] is False
         single = await client.call_tool("list_plugins", {})
-        assert json.loads(single.content[0].text)["meta"] == {
+        assert _payload(single)["meta"] == {
             "returned": 1,
             "requested_limit": None,
             "has_more": None,

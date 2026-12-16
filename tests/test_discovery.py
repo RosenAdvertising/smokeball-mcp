@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from mcp import Client
+from mcp_text import require_text
 
 from smokeball_mcp import __version__, server
 
@@ -47,9 +48,9 @@ async def test_discovery_matches_documented_inventory(vendor):
             for t in (await client.list_resource_templates()).resource_templates
         }
         raw = await client.read_resource("smokeball://capabilities")
-        data = json.loads(raw.contents[0].text)
+        data = json.loads(require_text(raw.contents[0]))
         schema = await client.read_resource("smokeball://schema/matter")
-        writable = json.loads(schema.contents[0].text)["operations"]
+        writable = json.loads(require_text(schema.contents[0]))["operations"]
     assert writable == {
         n: tools[n].input_schema
         for n in ("create_matter", "update_matter", "patch_matter")
@@ -87,6 +88,7 @@ async def test_discovery_matches_documented_inventory(vendor):
         assert tool.title and all(field.get("description") for field in props.values())
         assert "confirm" not in props
         hints = tool.annotations
+        assert hints is not None, name
         assert hints.open_world_hint is True
         if name.startswith(("get_", "list_", "search_")):
             assert (
@@ -113,8 +115,10 @@ async def test_discovery_matches_documented_inventory(vendor):
         "unprotect_funds",
         "create_requisition",
     ):
-        assert tools[name].annotations.destructive_hint
-    assert not tools["create_matter"].annotations.destructive_hint
+        hints = tools[name].annotations
+        assert hints is not None and hints.destructive_hint, name
+    create = tools["create_matter"].annotations
+    assert create is not None and not create.destructive_hint
 
 
 @pytest.mark.asyncio
@@ -122,15 +126,19 @@ async def test_worked_read_replays_against_matter_files(vendor):
     match = re.search(r"```python\n(.*?)\n```.*?```json\n(.*?)\n```", README, re.S)
     assert match and len(README[: match.end()].split()) <= 150
     call = ast.parse(match[1], mode="eval").body
-    assert isinstance(call, ast.Call) and call.func.id == "list_files_on_matter"
-    args = {kw.arg: ast.literal_eval(kw.value) for kw in call.keywords}
+    assert isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+    assert call.func.id == "list_files_on_matter"
+    args = {}
+    for kw in call.keywords:
+        assert kw.arg is not None
+        args[kw.arg] = ast.literal_eval(kw.value)
     vendor.pages["/matters/demo-42/files", 0] = {
         "value": [{"id": "file-7", "name": "Intake checklist.pdf"}]
     }
     async with Client(server.mcp, cache=None) as client:
         result = await client.call_tool(call.func.id, args)
     assert not result.is_error
-    assert json.loads(result.content[0].text) == json.loads(match[2])
+    assert json.loads(require_text(result.content[0])) == json.loads(match[2])
     assert vendor.reads == [
         ("GET", "/matters/demo-42/files", {"offset": 0, "limit": 2})
     ]
@@ -158,7 +166,7 @@ def test_package_identity_and_install_examples():
     assert env == {e["name"] for e in package["environmentVariables"]}
     assert env == set(
         re.findall(
-            r"^\| `(\w+)` \|",
+            r"^\| `(\w+)` +\|",
             README.partition("## Install")[2].partition("## Connect")[0],
             re.M,
         )
@@ -221,9 +229,10 @@ async def test_live_reference_is_a_bounded_read(vendor, uri, path):
     vendor.pages[path, 0] = {"value": list(range(51)), "totalCount": 51}
     async with Client(server.mcp, cache=None) as client:
         resources = {str(r.uri): r for r in (await client.list_resources()).resources}
-        assert "up to 50" in resources[uri].description
+        description = resources[uri].description
+        assert description and "up to 50" in description
         response = await client.read_resource(uri)
-    assert json.loads(response.contents[0].text) == {
+    assert json.loads(require_text(response.contents[0])) == {
         "value": list(range(50)),
         "totalCount": 51,
     }
