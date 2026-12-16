@@ -1,4 +1,4 @@
-"""Daybreak review probes at the registered MCP or real setup/storage boundary."""
+"""Credential storage, setup and URL validation through registered tools."""
 
 import asyncio
 import os
@@ -231,3 +231,31 @@ def test_verify_uses_secret_store_without_env_file(monkeypatch, tmp_path, missin
     assert verify.check_config() is (missing is None)
     assert lookup.called
     assert not (tmp_path / ".env").exists()
+
+
+@pytest.mark.parametrize(
+    "name,args",
+    [
+        ("add_file_to_matter", {"matter_id": "demo-42", "name": "../file"}),
+        (
+            "add_files_to_matter_batch",
+            {"matter_id": "demo-42", "files_csv": "ok.pdf,/file"},
+        ),
+        ("patch_file", {"file_id": "demo-42", "name": "file:///file"}),
+        ("create_folder", {"matter_id": "demo-42", "name": ".."}),
+        ("update_folder", {"folder_id": "demo-42", "name": "folder\\child"}),
+        (
+            "add_matter_tags",
+            {"matter_id": "demo-42", "tags_json": '[{"unknown": "value"}]'},
+        ),
+        (
+            "add_matter_tags",
+            {"matter_id": "demo-42", "tags_json": '[{"id": ["value"]}]'},
+        ),
+    ],
+)
+def test_invalid_entry_and_tag_shapes_fail_before_request(vendor, name, args):
+    result = invoke(name, args)
+    assert result.is_error
+    assert text(result).startswith("VALIDATION_ERROR:")
+    assert not vendor.reads and not vendor.mutations

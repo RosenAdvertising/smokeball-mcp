@@ -1,8 +1,8 @@
-"""Round 2 policy regressions through registered MCP calls, with mocked transport."""
+"""Destination and region policy with mocked transport."""
 
 import pytest
-from test_daybreak_security import BAD_URLS, invoke, text
-from test_daybreak_security import api as api
+from test_security_inputs import BAD_URLS, invoke, text
+from test_security_inputs import api as api
 
 SETTING = "SMOKEBALL_ALLOWED_DESTINATION_HOSTS"
 
@@ -59,6 +59,7 @@ def test_missing_allowlist_actionable_zero_requests(
     arguments[key] = url
     result = invoke(name, arguments)
     assert result.is_error, text(result)
+    assert text(result).startswith("VALIDATION_ERROR: Invalid url.")
     assert SETTING in text(result)
     api.post.assert_not_called()
     api.put.assert_not_called()

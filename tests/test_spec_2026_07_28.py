@@ -122,7 +122,7 @@ def test_modern_discovery_is_sessionless_and_declares_identity() -> None:
     assert result["_meta"][SERVER_INFO_META_KEY] == {
         "name": "smokeball-mcp",
         "title": "Smokeball MCP",
-        "version": "0.2.0",
+        "version": "0.3.0",
     }
 
 
@@ -167,9 +167,14 @@ def test_cacheable_results_are_complete_private_and_deterministic() -> None:
     assert [item["uri"] for item in resources["resources"]] == [
         "smokeball://matter_types",
         "smokeball://activity_codes",
+        "smokeball://capabilities",
+        "smokeball://guide/workflows",
+        "smokeball://reference/safety",
         "smokeball://security-notes",
     ]
-    assert templates["resourceTemplates"] == []
+    assert [t["uriTemplate"] for t in templates["resourceTemplates"]] == [
+        "smokeball://schema/{entity}"
+    ]
 
 
 def test_resource_read_cache_hints_and_not_found_error() -> None:

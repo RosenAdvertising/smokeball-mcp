@@ -28,35 +28,35 @@ def _text(result) -> str:
     [
         (
             smokeball_client.MissingCredentialsError("api_key"),
-            "Error executing tool get_firm: Smokeball credentials are missing. Set SMOKEBALL_CLIENT_ID, SMOKEBALL_CLIENT_SECRET, and SMOKEBALL_API_KEY, then run smokeball-mcp-setup and restart the MCP server.",
+            "AUTH_FAILED: Smokeball credentials are missing. Set SMOKEBALL_CLIENT_ID, SMOKEBALL_CLIENT_SECRET, and SMOKEBALL_API_KEY, then run smokeball-mcp-setup and restart the MCP server.",
         ),
         (
             smokeball_client.AccessDeniedError("access_denied"),
-            "Error executing tool get_firm: Smokeball access denied: the connected account lacks permission for this action (or the authorization expired; re-run smokeball-mcp-setup if so).",
+            "PERMISSION_DENIED: The connected account lacks permission. Ask the firm administrator to check access.",
         ),
         (
             smokeball_client.AuthenticationError("rejected"),
-            "Error executing tool get_firm: Smokeball authorization was rejected or expired. Re-authorize with: smokeball-mcp-setup",
+            "AUTH_FAILED: Smokeball authorization was rejected or expired. Run smokeball-mcp-setup again.",
         ),
         (
             smokeball_client.VendorHTTPError(
                 503, "The service is temporarily unavailable."
             ),
-            "Error executing tool get_firm: Smokeball API request failed (HTTP 503). The service is temporarily unavailable.",
+            "UPSTREAM_ERROR: Smokeball request failed (HTTP 503). The service is temporarily unavailable. Check the record before retrying.",
         ),
         (
             smokeball_client.RateLimitError(12),
-            "Error executing tool get_firm: Smokeball rate limit exceeded (HTTP 429). Retry after 12 seconds.",
+            "RATE_LIMITED: Smokeball rate limit reached after 0 automatic retries. Wait 12 seconds before retrying.",
         ),
         (
             smokeball_client.VendorHTTPError(404, "not found"),
-            "Error executing tool get_firm: The requested item was not found (HTTP 404). Check the ID and try again.",
+            "NOT_FOUND: Smokeball found no matching record for get_firm. Check the ID against the source list.",
         ),
         (
             RuntimeError(
                 "untrusted bearer-FAKE_TOKEN https://person@example.invalid/?secret=PII"
             ),
-            "Error executing tool get_firm",
+            "UPSTREAM_ERROR: The tool could not finish. Check the record before retrying.",
         ),
     ],
 )
@@ -75,7 +75,10 @@ def test_error_classes_are_safe_at_sdk_boundary(monkeypatch, caplog, failure, ex
     assert "person@example.invalid" not in caplog.text
     assert "PII" not in caplog.text
     assert "https://" not in caplog.text
-    if expected == "Error executing tool get_firm":
+    if (
+        expected
+        == "UPSTREAM_ERROR: The tool could not finish. Check the record before retrying."
+    ):
         assert "tool_call_failed reason=unexpected" in caplog.text
 
 
@@ -84,8 +87,8 @@ def test_argument_validation_is_sanitized_before_tool_execution():
 
     assert result.is_error is True
     assert _text(result) == (
-        "Invalid arguments: "
-        "limit must be an integer from 1 to 200 (greater than or equal to 1)"
+        "VALIDATION_ERROR: "
+        "limit must be an integer from 1 to 200 (greater than or equal to 1). Check the tool schema and retry."
     )
     assert "PII-MARKER" not in _text(result)
 
@@ -138,7 +141,10 @@ def test_unknown_messages_are_not_classified_as_known_failures(
     caplog.set_level("WARNING")
     result = asyncio.run(_call("get_firm"))
     assert result.is_error
-    assert _text(result) == "Error executing tool get_firm"
+    assert (
+        _text(result)
+        == "UPSTREAM_ERROR: The tool could not finish. Check the record before retrying."
+    )
     assert "private@example.invalid" not in caplog.text
     assert "token=FAKE" not in caplog.text
     assert "tool_call_failed reason=unexpected" in caplog.text
@@ -150,37 +156,37 @@ def test_unknown_messages_are_not_classified_as_known_failures(
         (
             302,
             {"message": "private@example.invalid"},
-            "Smokeball API request failed (HTTP 302). The request failed.",
+            "UPSTREAM_ERROR: Smokeball request failed (HTTP 302). The request failed. Check the record before retrying.",
         ),
         (
             401,
             {"message": "private@example.invalid"},
-            "Smokeball authorization was rejected or expired. Re-authorize with: smokeball-mcp-setup",
+            "AUTH_FAILED: Smokeball authorization was rejected or expired. Run smokeball-mcp-setup again.",
         ),
         (
             403,
             {"message": "token=FAKE"},
-            "Smokeball access denied: the connected account lacks permission for this action (or the authorization expired; re-run smokeball-mcp-setup if so).",
+            "PERMISSION_DENIED: The connected account lacks permission. Ask the firm administrator to check access.",
         ),
         (
             404,
             {"message": "private@example.invalid"},
-            "The requested item was not found (HTTP 404). Check the ID and try again.",
+            "NOT_FOUND: Smokeball found no matching record for get_firm. Check the ID against the source list.",
         ),
         (
             400,
             {"code": "invalid_request", "message": "private@example.invalid"},
-            "Smokeball API request failed (HTTP 400). The request is invalid.",
+            "VALIDATION_ERROR: The request is invalid. Check the supplied fields and current record.",
         ),
         (
             503,
             {"message": "https://example.invalid/?key=FAKE"},
-            "Smokeball API request failed (HTTP 503). The service is temporarily unavailable.",
+            "UPSTREAM_ERROR: Smokeball request failed (HTTP 503). The service is temporarily unavailable. Check the record before retrying.",
         ),
         (
             429,
             {"message": "private@example.invalid"},
-            "Smokeball rate limit exceeded (HTTP 429). Retry after 12 seconds.",
+            "RATE_LIMITED: Smokeball rate limit reached after 3 automatic retries. Wait 12 seconds before retrying.",
         ),
     ],
 )
@@ -203,7 +209,7 @@ def test_http_failures_cross_real_client_and_sdk(
     monkeypatch.setattr(server, "SmokeBallClient", lambda: instance)
     result = asyncio.run(_call("get_firm"))
     assert result.is_error
-    assert _text(result) == "Error executing tool get_firm: " + expected
+    assert _text(result) == expected
     assert "private@example.invalid" not in caplog.text
     assert "token=FAKE" not in caplog.text
 
@@ -213,11 +219,11 @@ def test_http_failures_cross_real_client_and_sdk(
     [
         (
             400,
-            "Smokeball authorization was rejected or expired. Re-authorize with: smokeball-mcp-setup",
+            "AUTH_FAILED: Smokeball authorization was rejected or expired. Run smokeball-mcp-setup again.",
         ),
         (
             500,
-            "Smokeball API request failed (HTTP 500). The service had an internal error.",
+            "UPSTREAM_ERROR: Smokeball request failed (HTTP 500). The service had an internal error. Check the record before retrying.",
         ),
     ],
 )
@@ -242,13 +248,16 @@ def test_oauth_refresh_distinguishes_rejected_grant_from_vendor_outage(
     monkeypatch.setattr(server, "SmokeBallClient", FakeClient)
     result = asyncio.run(_call("get_firm"))
     assert result.is_error
-    assert _text(result) == "Error executing tool get_firm: " + expected
+    assert _text(result) == expected
 
 
 def test_missing_argument_names_expected_shape():
     result = asyncio.run(_call("get_matter"))
     assert result.is_error
-    assert _text(result) == "Invalid arguments: matter_id must be a required string"
+    assert (
+        _text(result)
+        == "VALIDATION_ERROR: matter_id must be a required string. Check the tool schema and retry."
+    )
 
 
 @pytest.mark.parametrize(
@@ -293,14 +302,8 @@ def test_transport_failures_use_http_method_at_sdk_boundary(
     else:
         result = asyncio.run(_call("update_firm", {"name": "safe"}))
     assert result.is_error is True
-    assert (
-        _text(result)
-        == "Error executing tool "
-        + ("get_firm" if method == "GET" else "update_firm")
-        + ": "
-        + expected
-    )
-    assert "secret marker" not in _text(result)
+    code = "TIMEOUT" if isinstance(failure, requests.Timeout) else "UPSTREAM_ERROR"
+    assert _text(result) == f"{code}: {expected}"
     assert "secret marker" not in caplog.text
 
 
@@ -430,7 +433,10 @@ def test_resource_read_masks_exception_and_does_not_log(caplog, monkeypatch):
     caplog.set_level("WARNING")
     with pytest.raises(Exception) as error:
         asyncio.run(server.mcp.read_resource("smokeball://matter_types"))
-    assert str(error.value) == "Unable to read the requested Smokeball resource."
+    assert (
+        str(error.value)
+        == "UPSTREAM_ERROR: Unable to read the requested Smokeball resource. Check access and retry."
+    )
     assert marker not in caplog.text
     assert "SECRET" not in str(error.value)
 
