@@ -2,7 +2,6 @@
 
 import pytest
 from test_security_inputs import BAD_URLS, invoke, text
-from test_security_inputs import api as api
 
 SETTING = "SMOKEBALL_ALLOWED_DESTINATION_HOSTS"
 

@@ -80,7 +80,13 @@ Add this entry to `claude_desktop_config.json` in Claude Desktop's developer set
   "mcpServers": {
     "smokeball": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/smokeball-mcp", "smokeball-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/smokeball-mcp",
+        "smokeball-mcp"
+      ]
     }
   }
 }

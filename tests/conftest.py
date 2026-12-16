@@ -4,6 +4,7 @@ import json
 import os
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 import pytest
@@ -113,3 +114,18 @@ def gold_adapter(vendor, tmp_path):
             )
 
     return factory
+
+
+@pytest.fixture
+def api(monkeypatch):
+    from smokeball_mcp import client, server
+
+    monkeypatch.setenv(
+        "SMOKEBALL_ALLOWED_DESTINATION_HOSTS",
+        ".example.com,8.8.8.8,2606:4700:4700::1111",
+    )
+    instance = object.__new__(client.SmokeBallClient)
+    instance.post = Mock(return_value={"ok": True})
+    instance.put = Mock(return_value={"ok": True})
+    monkeypatch.setattr(server, "SmokeBallClient", lambda: instance)
+    return instance

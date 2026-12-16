@@ -212,6 +212,7 @@ async def test_requests_have_independent_connections_and_one_lifespan(monkeypatc
         events.append("stop")
 
     async def observe(name, arguments, context=None):
+        assert context is not None
         connection = context.session
         connections.append(connection)
         assert not hasattr(connection, "previous_request_marker")
@@ -282,6 +283,7 @@ def test_loopback_uses_sdk_security(monkeypatch, host):
     assert server._transport_security() is None
     server.create_serve_app()
     manager = server.mcp._lowlevel_server.session_manager
+    assert manager.security_settings is not None
     assert manager.security_settings.enable_dns_rebinding_protection
     assert manager.json_response is False
     assert manager.stateless is True
